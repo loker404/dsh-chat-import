@@ -443,16 +443,20 @@ test('import_chat autoclaw：单库恒批量、落盘、来源标题、降级计
   assert.match(rendered, /未导入附件 1/)
 })
 
-test('autoclaw 降级计数漏斗：DEGRADED_COUNT_FIELDS 在落盘结果、预览、批量与 schema 四处同源', () => {
+test('autoclaw 降级计数漏斗：DEGRADED_COUNT_FIELDS 在落盘结果、批量条目与 schema 三处同源', () => {
   const { ctx } = makeCtx()
   apply(ctx)
   const def = chatDef(ctx, 'autoclaw')
-  const props = def.output.schema.oneOf.flatMap((b) => [
-    ...Object.keys(b.properties || {}),
-    ...Object.keys(b.properties?.results?.items?.properties || {}),
-  ])
+  // 输出 schema 已瘦身为两态开放对象（additionalProperties: true，见 lib/tools/schema.mjs）：
+  // 降级计数不再逐个声明，但每一个都必须被 schema 接纳（校验零问题），否则宿主输出校验会静默丢字段。
+  const all = Object.fromEntries(DEGRADED_COUNT_FIELDS.map((k) => [k, 1]))
+  assert.deepEqual(validateJsonSchemaValue(def.output.schema, {
+    mode: 'single', turns: 1, messages: 1, toolCalls: 0, skipped: 0, ...all,
+  }), [], '单文件结果被 schema 拒收')
+  assert.deepEqual(validateJsonSchemaValue(def.output.schema, {
+    mode: 'batch', total: 1, results: [{ path: 'p', status: 'imported', ...all }],
+  }), [], '批量条目被 schema 拒收')
   for (const key of DEGRADED_COUNT_FIELDS) {
-    assert.ok(props.includes(key), '输出 schema 缺降级计数 ' + key)
     assert.ok(BATCH_ITEM_FIELDS.includes(key), 'BATCH_ITEM_FIELDS 缺降级计数 ' + key)
   }
 })
@@ -782,7 +786,7 @@ test('autoclaw 降级计数全表：单文件落盘/预览/批量条目/schema/�
   assert.ok(rendered[0].text.includes('parts 解析失败的消息 5'))
 })
 
-test('import_chat autoclaw：ZWORK_USER_DATA 不填 path 时按默认根枚举并导入', async () => {
+test('import_chat autoclaw：显式 path 不存在时走标准报错（不静默回退本机默认根）', async () => {
   const root = mkdtempSync(join(tmpdir(), 'dsh-ac-zwork-tool-'))
   const acc = join(root, 'accounts', 'acc1', 'runtime')
   mkdirSync(acc, { recursive: true })
@@ -793,9 +797,9 @@ test('import_chat autoclaw：ZWORK_USER_DATA 不填 path 时按默认根枚举�
     const { ctx, persistence } = makeCtx({}, { real: true })
     apply(ctx)
     const def = chatDef(ctx, 'autoclaw')
-    const out = await def.execute({ path: '' })
-    assert.equal(out.imported, 1, 'path 留空时由 ZWORK_USER_DATA 定位并导入')
-    assert.ok(persistence.sessions.has('import-' + SID))
+    // 显式传了一个不存在的 path：必须大声报错，不能悄悄改导默认根下的真实库（D4）。
+    await assert.rejects(() => def.execute({ path: join(root, 'no-such', 'runtime.sqlite') }), /不是 AutoClaw 会话库/)
+    assert.equal(persistence.sessions.size, 0, '不存在的显式 path 不得回退默认根偷导')
   } finally {
     if (prev === undefined) delete process.env.ZWORK_USER_DATA
     else process.env.ZWORK_USER_DATA = prev

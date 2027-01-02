@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { validateJsonSchemaValue } from '@deepseek-ai/dsh-tools'
 import { registerTools } from '../lib/tools.mjs'
 import { CHAT_FORMAT_NAMES, IMPORT_SPECS } from '../lib/toolkit.mjs'
 import { FORMATS } from '../lib/discovery.mjs'
@@ -101,18 +102,25 @@ test('来源清单：每个 FORMATS 都在 IMPORT_SPECS 里（面板 / /import �
   for (const f of FORMATS) assert.equal(IMPORT_SPECS.get(f).format, f)
 })
 
-test('来源清单：批量条目字段（BATCH_ITEM_FIELDS）都在 import_chat 的批量 schema 里', () => {
+test('来源清单：批量条目字段（BATCH_ITEM_FIELDS）都能通过 import_chat 的批量 schema 校验', () => {
   const schema = registeredTools().get('import_chat').output.schema
-  // 批量**落盘**分支（预览分支只有 previewEntry 的规模字段，组装不出导入报告）
-  const batch = schema.oneOf.find((b) => b.properties.mode && b.properties.mode.enum.includes('batch') && !b.properties.preview)
-  assert.ok(batch, 'import_chat 输出 schema 缺批量落盘分支')
-  const itemProps = batch.properties.results.items.properties
-  // 批量条目由 lib/import-batch.mjs 的 batchItem 从单文件结果挑字段装配；schema 里没声明的
-  // 字段会被宿主的输出校验丢掉——单文件结果有、批量条目却静默没有，只在批量场景暴露。
-  for (const field of BATCH_ITEM_FIELDS) {
-    const key = field === 'skipReason' ? 'reason' : field // batchItem 的改名口径
-    assert.ok(key in itemProps, '批量条目 schema 缺字段 ' + key + '（BATCH_ITEM_FIELDS 有，批量装配会丢）')
+  const batch = schema.oneOf.find((b) => b.properties.mode && b.properties.mode.enum.includes('batch'))
+  assert.ok(batch, 'import_chat 输出 schema 缺批量分支')
+  const itemSchema = batch.properties.results.items
+  // 批量条目核心字段显式声明，其余诊断/降级计数靠 additionalProperties: true 透出（避免在
+  // PTC tools:sdk 里把几十个字段按四态重复展开撑爆上下文），不能被宿主输出校验拒掉。
+  for (const key of ['path', 'status', 'error']) assert.ok(key in itemSchema.properties, '批量条目 schema 缺核心字段 ' + key)
+  const sampleItem = {
+    path: 'a.jsonl', status: 'imported', sessionId: 's1', turns: 1, messages: 2, toolCalls: 0, skipped: 0,
+    alreadyImported: false, reason: 'unchanged', error: 'none',
   }
-  // 失败条目（failedItem）的三个字段同样要被接纳
-  for (const key of ['path', 'status', 'error']) assert.ok(key in itemProps, '批量条目 schema 缺 ' + key)
+  for (const field of BATCH_ITEM_FIELDS) {
+    const key = field === 'skipReason' ? 'reason' : field
+    if (!(key in sampleItem)) sampleItem[key] = 1
+  }
+  assert.deepEqual(
+    validateJsonSchemaValue(schema, { mode: 'batch', total: 1, imported: 1, alreadyImported: 0, appended: 0, skipped: 0, failed: 0, results: [sampleItem] }),
+    [],
+    '携带全部 BATCH_ITEM_FIELDS 的批量结果必须通过 IMPORT_OUTPUT_SCHEMA 校验',
+  )
 })

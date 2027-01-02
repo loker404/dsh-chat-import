@@ -9,10 +9,30 @@ All notable changes to `dsh-chat-import` are documented here, newest first.
 <h3 id="cn-unreleased">新增功能</h3>
 
 - **新增 AutoClaw 会话导入（`format: "autoclaw"`）**：AutoClaw（智谱 zwork 桌面端）把会话正文写进按账户的 `runtime.sqlite`（`<userData>/AutoClaw[-official|-oversea-official]/accounts/<account>/runtime`，WAL 模式须带 `-wal` 边车）。发现层与导入层同时覆盖三个发行通道目录与旧版 `<userData>/runtime` 布局，单库/账户目录/数据根均可导入，并支持 `sessionIds` 过滤与 `fullHistory`。转换器按 `neutral-session-entry-v2` 的真实存储契约还原：一条 assistant 消息被源端物化为独立 `reasoning` / `tool_call` / `answer` 记录（正文逐字重复，本机 2 会话 1189 条实测 198/198、329/329、3/3 命中），折叠这些冗余投影后保留完整正文、工具调用与结果配对、token 用量、源时间戳和 run 终态（中断轮如实标 aborted）；折叠条数与字符数、跳过的宿主注入上下文、无内联字节的附件引用与未知事件均计数上报，不静默丢弃。一库多会话来源的降级计数现在在预览与批量条目里统一透出。
+- **新增 JoyClaw 会话导入（`format: "joyclaw"`）**：JoyClaw 0.2.1 内置 OpenClaw 运行时，将 `OPENCLAW_STATE_DIR` 指向 `%APPDATA%/JoyClaw/state`，会话转录落在 `state/agents/<agentId>/sessions/*.jsonl` 并配同目录 `sessions.json` 标题索引；JoyClaw 与 OpenClaw 是不同产品，按数据路径区分。转录以 **pi 家族 v3** 形态落盘（`parentId` 树、`toolCall` 块、`toolResult` 角色条目、`compaction` 检查点），转换器复用仓库既有 pi-family 引擎，只声明 JoyClaw 身份与标题优先级，不复制解析实现；提问里 gateway 注入的 `[message_id: …]` 尾缀会被剥掉。标题与发现面板同口径：按会话头 id 查 `sessions.json`，索引没有标题时回退首条提问。支持单文件 / 目录批量、文本与思考、工具调用与结果配对、原生压缩检查点（`fullHistory` 契约）、工作目录与畸形行计数上报。
+
+### 体验优化
+
+- **`injectTools` 默认档改为 `'off'`，并瘦身 `import_chat` 的输出 schema**：聊天记录导入属于低频操作，未显式配置时默认不再向对话上下文注入工具（侧边栏「导入会话」面板与 `/import` 命令照常可用，需要模型自主导入时可在设置中切回「精简」或「全量」）。同时将 `IMPORT_OUTPUT_SCHEMA` 从四态 `oneOf` 合并为 `single` / `batch` 两态开放对象，消除数十个诊断字段在 PTC 模式 `tools:sdk` 中的重复投影：本机实测 `output.schema` 原始 JSON 由 13,040 B 降至 2,110 B（-83.8%），`import_chat` 在 `tools:sdk` 中的总投影由 10,663 B 降至 4,063 B（-61.9%）。
+
+### 问题修复
+
+- **ChatGPT 网页导出保留代码解释器的代码与运行输出（`format: "chatgpt"`）**：`content_type: "code"` 与 `"execution_output"` 的正文写在 `content.text` 而非 `content.parts`，此前会被静默丢弃。现在发给工具的代码还原为 `tool/call`、运行输出还原为配对的 `tool/result`（优先按 `author.name` 匹配最早未配对调用），`recipient` 为 `all` 或缺失的代码与无对应调用的输出按文本保留。
 
 <h3 id="en-unreleased">New Features</h3>
 
 - **AutoClaw session import (`format: "autoclaw"`)**: AutoClaw (Zhipu's zwork desktop app) stores conversations in per-account `runtime.sqlite` databases (`<userData>/AutoClaw[-official|-oversea-official]/accounts/<account>/runtime`, WAL mode — keep the `-wal` sidecar). Discovery and import cover all three channel directories plus the legacy `<userData>/runtime` layout, accept a database file, account directory or data root, and support `sessionIds` filtering and `fullHistory`. The converter follows the real `neutral-session-entry-v2` storage contract: AutoClaw materializes each assistant message as separate `reasoning`, `tool_call` and `answer` rows whose text duplicates the assistant body (198/198, 329/329 and 3/3 exact matches across 2 real sessions / 1189 entries). Collapsing these redundant projections preserves full prose, tool call/result pairing, token usage, source timestamps and run status (interrupted turns are marked aborted); collapsed counts and characters, skipped host-injected context, attachment references with no inline bytes and unknown events are all reported rather than silently dropped. Degraded counters on multi-session sources now surface uniformly in previews and batch entries.
+
+
+- **JoyClaw session import (`format: "joyclaw"`)**: JoyClaw 0.2.1 bundles the OpenClaw runtime with `OPENCLAW_STATE_DIR` set to `%APPDATA%/JoyClaw/state`, writing transcript JSONL files under `state/agents/<agentId>/sessions/` with a sibling `sessions.json` title index; JoyClaw and OpenClaw are different products, distinguished by data path. Transcripts are persisted in the **pi-family v3** shape (`parentId` tree, `toolCall` blocks, `toolResult` role entries, `compaction` checkpoints); the converter reuses the existing pi-family engine with only JoyClaw's identity and title precedence declared, without copying parsing logic. The `[message_id: …]` suffix injected by the gateway is stripped from prompts. Titles follow the discovery panel: looked up by session header id in `sessions.json`, falling back to the first question when the index has no title. Single-file and directory imports, prose and reasoning, tool call/result pairing, native compaction checkpoints (`fullHistory` contract), working directories and malformed-line reporting are supported.
+
+### Improvements
+
+- **Default `injectTools` changed to `'off'` and `import_chat` output schema slimmed**: session import is a low-frequency action, so new/unconfigured setups no longer inject plugin tools into the conversation context by default (the Import Sessions sidebar panel and `/import` commands remain available; switch to `minimal` or `full` in settings when letting the agent import autonomously). `IMPORT_OUTPUT_SCHEMA` was also consolidated from 4 `oneOf` branches into 2 open branches (`single` / `batch`), eliminating duplicated diagnostic fields in PTC `tools:sdk` TypeScript projection: measured locally, raw `output.schema` JSON shrank from 13,040 B to 2,110 B (-83.8%) and total `import_chat` size in `tools:sdk` dropped from 10,663 B to 4,063 B (-61.9%).
+
+### Bug Fixes
+
+- **ChatGPT web exports now preserve Code Interpreter code and output (`format: "chatgpt"`)**: `content_type: "code"` and `"execution_output"` store text in `content.text` rather than `content.parts` and were previously dropped silently. Tool-directed code is now restored as `tool/call` and execution output as paired `tool/result` (matching the earliest open call with the same `author.name` first), while `recipient: "all"` / missing-recipient code and orphan outputs are preserved as text.
 
 ## [0.27.3] - 2026-12-27
 

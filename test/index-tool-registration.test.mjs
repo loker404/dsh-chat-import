@@ -34,10 +34,10 @@ test('apply 注册十二个工具（import_chat 分发器 + import_agents + doct
       assert.equal(def.output.schema.type, 'object')
       assert.ok(!Array.isArray(def.output.schema.oneOf))
     } else {
-      // import_chat：输出 schema 是 oneOf（单文件 / 批量 + REQ-17 dry-run 预览两个变体）
+      // import_chat：输出 schema 是 oneOf（single / batch 两态，兼顾 preview 干跑）
       assert.equal(def.name, 'import_chat')
       assert.ok(Array.isArray(def.output.schema.oneOf))
-      assert.equal(def.output.schema.oneOf.length, 4)
+      assert.equal(def.output.schema.oneOf.length, 2)
     }
   }
 })

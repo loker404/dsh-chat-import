@@ -61,7 +61,7 @@
         return form && typeof form.getSnapshot === "function" ? form : null;
       } catch (_) { return null; }
     }
-    const CLIENT_PREFS_DEFAULT = { sidebarButton: true, importSystemPrompt: true, injectTools: "minimal" };
+    const CLIENT_PREFS_DEFAULT = { sidebarButton: true, importSystemPrompt: true, injectTools: "off" };
     function formReady(form) {
       if (!form) return null;
       const snap = form.getSnapshot();
@@ -108,12 +108,12 @@
       if (v === "off" || v === "minimal" || v === "full") return v;
       if (v === true) return "full";
       if (v === false) return "off";
-      return "minimal";
+      return "off";
     };
     function ImportSettingsSection() {
       const t = useTranslate();
       const colors = COLORS;
-      const [state, setState] = useState({ sidebarButton: cachedSidebarButton, importSystemPrompt: true, injectTools: "minimal", saving: false, error: null });
+      const [state, setState] = useState({ sidebarButton: cachedSidebarButton, importSystemPrompt: true, injectTools: "off", saving: false, error: null });
       const readPrefs = (data) => ({
         sidebarButton: data && data.value && typeof data.value.sidebarButton === "boolean" ? data.value.sidebarButton : true,
         // 缺字段按默认 true（宿主 Config 默认）；显式 false 才算关。

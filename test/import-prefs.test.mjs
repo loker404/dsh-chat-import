@@ -54,7 +54,7 @@ test('registerImportPrefs: register 抛错被吞掉、不向外抛（重复注�
   assert.equal(ran, true)
 })
 
-test('normalizeInjectTools：三档字符串原样、历史 boolean 归一、异常值回退 minimal', () => {
+test('normalizeInjectTools：三档字符串原样、历史 boolean 归一、异常值回退 off', () => {
   // 三档字符串原样通过
   assert.equal(normalizeInjectTools('off'), 'off')
   assert.equal(normalizeInjectTools('minimal'), 'minimal')
@@ -63,18 +63,18 @@ test('normalizeInjectTools：三档字符串原样、历史 boolean 归一、异
   assert.equal(normalizeInjectTools(true), 'full')
   assert.equal(normalizeInjectTools(false), 'off')
   // 缺键 / 异常形态回退默认档
-  assert.equal(normalizeInjectTools(undefined), 'minimal')
-  assert.equal(normalizeInjectTools(null), 'minimal')
-  assert.equal(normalizeInjectTools('bogus'), 'minimal')
-  assert.equal(normalizeInjectTools(1), 'minimal')
+  assert.equal(normalizeInjectTools(undefined), 'off')
+  assert.equal(normalizeInjectTools(null), 'off')
+  assert.equal(normalizeInjectTools('bogus'), 'off')
+  assert.equal(normalizeInjectTools(1), 'off')
 })
 
-test('readImportPrefs：injectTools 缺服务/缺键/异常回退 minimal，历史 boolean 与三档字符串按归一口径', () => {
+test('readImportPrefs：injectTools 缺服务/缺键/异常回退 off，历史 boolean 与三档字符串按归一口径', () => {
   // ctx.get('settings') → settings 服务；服务自身的 get(ns) → 存储值（两层各司其职）
   const ctxWith = (stored) => ({
     get(service) { return service === 'settings' ? { get() { return stored } } : undefined },
   })
-  const DEFAULT = { importSystemPrompt: true, injectTools: 'minimal', sidebarButton: true }
+  const DEFAULT = { importSystemPrompt: true, injectTools: 'off', sidebarButton: true }
   assert.deepEqual(IMPORT_PREFS_DEFAULT, DEFAULT)
   // settings 服务缺席 / get 抛错 → 默认
   assert.deepEqual(readImportPrefs({ get(service) { return service === 'settings' ? undefined : undefined } }), DEFAULT)
@@ -91,10 +91,10 @@ test('readImportPrefs：injectTools 缺服务/缺键/异常回退 minimal，历�
   // 历史持久化 boolean：true→full / false→off
   assert.deepEqual(readImportPrefs(ctxWith({ importSystemPrompt: true, injectTools: true })), { importSystemPrompt: true, injectTools: 'full', sidebarButton: true })
   assert.deepEqual(readImportPrefs(ctxWith({ importSystemPrompt: false, injectTools: false })), { importSystemPrompt: false, injectTools: 'off', sidebarButton: true })
-  // 异常值回退 minimal
-  assert.deepEqual(readImportPrefs(ctxWith({ importSystemPrompt: false, injectTools: 'bogus' })), { importSystemPrompt: false, injectTools: 'minimal', sidebarButton: true })
-  // 缺 injectTools 键 → 该键回退 minimal，另一键按存储值
-  assert.deepEqual(readImportPrefs(ctxWith({ importSystemPrompt: false })), { importSystemPrompt: false, injectTools: 'minimal', sidebarButton: true })
+  // 异常值回退 off
+  assert.deepEqual(readImportPrefs(ctxWith({ importSystemPrompt: false, injectTools: 'bogus' })), { importSystemPrompt: false, injectTools: 'off', sidebarButton: true })
+  // 缺 injectTools 键 → 该键回退 off，另一键按存储值
+  assert.deepEqual(readImportPrefs(ctxWith({ importSystemPrompt: false })), { importSystemPrompt: false, injectTools: 'off', sidebarButton: true })
 })
 
 test('registerImportPrefs: onInjectToolsChange 在注册后初值对账一次（值为归一档位），并在 injectTools 变化时再次触发', () => {
@@ -126,10 +126,10 @@ test('registerImportPrefs: onInjectToolsChange 在注册后初值对账一次（
   current = { importSystemPrompt: true, injectTools: false }
   watchCb()
   assert.deepEqual(events, ['full', 'minimal', 'off'])
-  // 缺 injectTools 键（未应用 schema 默认的降级形态）→ 回退 'minimal'
+  // 缺 injectTools 键（未应用 schema 默认的降级形态）→ 回退 'off'
   current = { importSystemPrompt: true }
   watchCb()
-  assert.deepEqual(events, ['full', 'minimal', 'off', 'minimal'])
+  assert.deepEqual(events, ['full', 'minimal', 'off', 'off'])
 })
 
 // ── DSH 0.1.7 设置模型（settings.register 已移除）────────────────────────────
