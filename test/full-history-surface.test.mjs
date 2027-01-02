@@ -31,6 +31,7 @@ const IMPLEMENTATION = {
   autoclaw: ['lib/convert/autoclaw.mjs'],
   claude: ['lib/convert/claude.mjs'],
   cline: ['lib/convert/cline.mjs'],
+  codebuddy: ['lib/convert/buddy-family.mjs'],
   codex: ['lib/convert/codex.mjs'],
   continue: ['lib/convert/continue.mjs'],
   'copilot-cli': ['lib/convert/copilot-cli.mjs'],
@@ -188,6 +189,31 @@ test('fullHistory：qoder 换值重导走 argsChanged，不被「源未变」短
   const again = await def.execute({ path: file })
   assert.equal(again.alreadyImported, true)
   assert.equal(again.argsChanged, undefined)
+
+  const flipped = await def.execute({ path: file, fullHistory: true })
+  assert.equal(flipped.argsChanged, true, 'fullHistory 必须进参数指纹：换值要能报出来（而不是静默跳过）')
+  assert.equal(persistence.sessions.size, 1, 'argsChanged 是跳过并点名，不另建会话')
+})
+
+test('fullHistory：codebuddy 换值重导走 argsChanged，不被「源未变」短路径静默吞掉', async () => {
+  const sid = 'cb-fh-001'
+  const file = 'D:\\demo\\.codebuddy\\projects\\proj-a\\' + sid + '.jsonl'
+  const TS = '2026-07-16T12:00:00Z'
+  const chat = [
+    JSON.stringify({ id: 'u1', parentId: null, type: 'message', role: 'user', content: '第一问', sessionId: sid, timestamp: TS }),
+    JSON.stringify({ id: 'a1', parentId: 'u1', type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '第一答' }], sessionId: sid, timestamp: TS }),
+    JSON.stringify({ id: 'c1', parentId: null, type: 'message', role: 'user', content: '<cb_summary>摘要一</cb_summary>', providerData: { isCompactInternal: true, isCompacted: true }, sessionId: sid, timestamp: TS }),
+    JSON.stringify({ id: 'u2', parentId: 'c1', type: 'message', role: 'user', content: '第二问', sessionId: sid, timestamp: TS }),
+    JSON.stringify({ id: 'a2', parentId: 'u2', type: 'message', role: 'assistant', content: [{ type: 'output_text', text: '第二答' }], sessionId: sid, timestamp: TS }),
+  ].join('\n')
+  const { ctx, persistence } = makeCtx({ [file]: chat })
+  apply(ctx)
+  const def = chatDef(ctx, 'codebuddy')
+
+  const first = await def.execute({ path: file })
+  assert.equal(first.alreadyImported, false)
+  assert.equal(first.compacted, true, '默认尊重压缩：夹具应发出原生压缩检查点')
+  assert.equal(persistence.sessions.size, 1)
 
   const flipped = await def.execute({ path: file, fullHistory: true })
   assert.equal(flipped.argsChanged, true, 'fullHistory 必须进参数指纹：换值要能报出来（而不是静默跳过）')
