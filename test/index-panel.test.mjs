@@ -432,8 +432,8 @@ test('REQ-41 /api-import/prefs：settings 缺席回退默认；在场时读/写�
   assert.equal(r0.res.status, 200)
   assert.equal(r0.data.ok, true)
   assert.equal(r0.data.available, false)
-  // settings 缺席回退 IMPORT_PREFS_DEFAULT：injectTools 默认档 'minimal'，sidebarButton 默认 true
-  assert.deepEqual(r0.data.value, { importSystemPrompt: true, injectTools: 'minimal', sidebarButton: true })
+  // settings 缺席回退 IMPORT_PREFS_DEFAULT：injectTools 默认档 'off'，sidebarButton 默认 true
+  assert.deepEqual(r0.data.value, { importSystemPrompt: true, injectTools: 'off', sidebarButton: true })
   const w0 = await invoke(route, { importSystemPrompt: true })
   assert.equal(w0.data.ok, true)
   assert.equal(w0.data.available, false)

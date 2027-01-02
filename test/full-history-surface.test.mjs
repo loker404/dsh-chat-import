@@ -28,6 +28,7 @@ function consumes(source) {
 
 // 实现面：format → 真正消费该开关的文件（转换器，或 opencode 家族共用的来源读取器）
 const IMPLEMENTATION = {
+  autoclaw: ['lib/convert/autoclaw.mjs'],
   claude: ['lib/convert/claude.mjs'],
   cline: ['lib/convert/cline.mjs'],
   codex: ['lib/convert/codex.mjs'],
@@ -39,6 +40,7 @@ const IMPLEMENTATION = {
   // pi 家族（pi / omp）的转换实现共用 lib/convert/pi-family.mjs：开关在引擎里消费
   pi: ['lib/convert/pi-family.mjs'],
   omp: ['lib/convert/pi-family.mjs'],
+  joyclaw: ['lib/convert/pi-family.mjs'],
   qoder: ['lib/convert/qoder.mjs'],
   zcode: ['lib/convert/zcode.mjs'],
   zed: ['lib/convert/zed.mjs'],

@@ -90,7 +90,12 @@ test('描述长度护栏：每个工具 description ≤ 500 字符，全量档�
   // 已下沉到指南，schema 只剩枚举、必填项与「调用必需」的一行说明（≈2.7k 字符）。
   const importChat = defs.find((d) => d.name === 'import_chat')
   const importChatSize = importChat.description.length + JSON.stringify(importChat.parameters).length
-  assert.ok(importChatSize <= 2850, `import_chat 常驻 ${importChatSize} 字符超过 2850 上限（下沉后基线 ≈2.7k；34 来源 = 2820，新增一源只该多两行枚举 ≈24 字符）`)
+  assert.ok(importChatSize <= 2905, `import_chat 常驻 ${importChatSize} 字符超过 2905 上限（下沉后基线 ≈2.7k；35 来源 = 2903；autoclaw 同时是一库多会话与压缩感知来源，因此进 enum / sessionIds / fullHistory 三处派生名单，比单枚举来源多约 30 字符）`)
+  // PTC 模式（tools:sdk）会把 output.schema 一并投影成 TypeScript 类型定义：输出 schema 曾因四态
+  // oneOf 重复展开全部诊断字段涨到 13 KB（tools:sdk 中单工具超 10 KB），收紧为两态开放对象后
+  // 基线 ≈2.1 KB，钉住 3 KB 上限防止回肥。
+  const importChatOutputSize = JSON.stringify(importChat.output.schema).length
+  assert.ok(importChatOutputSize <= 3000, `import_chat output.schema ${importChatOutputSize} 字符超过 3000 上限（瘦身后基线 ≈2.1k）`)
   // 上限随来源数量走：新增来源只该多一行枚举（≈12 字符）与 spec 派生的名单，不该多一段说明。
   // 下沉前基线 ≈15.3k，下沉后 ≈11.3k；12k 给后续来源留了余量，同时挡住「说明回填 schema」。
   assert.ok(total <= 12000, `全量档 payload ${total} 字符超过 12000 上限（下沉后基线 ≈11.3k）`)
