@@ -313,4 +313,6 @@ The Settings → Session Import section exposes two toggles, read/written throug
 
 **Resident tool cost.** With the default `Off` mode, the plugin adds zero tool declarations to conversation context. When set to `Minimal`, `import_chat` carries only what a call needs — the format enum, required `path`, a one-line note for key parameters, and a compact two-branch `output.schema` (≈2.1 KB JSON / ≈1.5 KB TS in PTC `tools:sdk`, down from ≈13 KB JSON / ≈8.1 KB TS). The per-source path table, full parameter reference and re-import rules live in [IMPORT-GUIDE.md](IMPORT-GUIDE.md), registered as the host runtime skill **`dsh-chat-import-usage`** — an agent loads it before an import instead of paying for it on every request. The schema and the guide are kept in step by `test/import-guide.test.mjs` and `test/tools-injection.test.mjs` (both input and output schema ceilings).
 
+`format: "autoclaw"` reads AutoClaw (zwork) `runtime.sqlite` under `<userData>/accounts/<account>/runtime`; each account is isolated so one corrupt database does not block the others.
+
 `format: "joyclaw"` reads JoyClaw's pi-family v3 session JSONL under `%APPDATA%/JoyClaw/state/agents` (macOS: `~/Library/Application Support/JoyClaw/state/agents`; plus the `sessions.json` title index); JoyClaw and OpenClaw are different products, distinguished by path (the JoyClaw path is claimed exclusively).

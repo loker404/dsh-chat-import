@@ -338,4 +338,6 @@ dsh web 的左侧栏底部只有一个「导入会话」入口：**导入会话*
 
 **工具常驻成本**：默认关闭档下不向对话上下文注入任何工具声明。切到「精简」档时，`import_chat` 的参数 schema 只带一次调用必需的 format 枚举、必填 `path` 与关键参数一行说明，`output.schema` 也收紧为两态开放对象（约 2.1 KB JSON；在 PTC 模式 `tools:sdk` 下投影约 1.5 KB TS，此前四态重复展开约 13 KB JSON / 8.1 KB TS）。各来源的 path 形状表、完整参数详解与重导规则都在 [IMPORT-GUIDE.zh-CN.md](IMPORT-GUIDE.zh-CN.md)，并注册为宿主运行时 skill **`dsh-chat-import-usage`**，按需加载。schema 与指南由 `test/import-guide.test.mjs` 和 `test/tools-injection.test.mjs`（含输入与输出 schema 体积上限）守着。
 
+`format: "autoclaw"` 读取 AutoClaw（zwork）`<userData>/accounts/<account>/runtime/runtime.sqlite`；按账户隔离，单账户库损坏不会拖垮其余账户。
+
 `format: "joyclaw"` 读取 `%APPDATA%/JoyClaw/state/agents`（macOS 为 `~/Library/Application Support/JoyClaw/state/agents`）下的 JoyClaw pi-family v3 会话 JSONL（含 `sessions.json` 标题索引）；JoyClaw 与 OpenClaw 是不同产品，按路径区分（JoyClaw 路径独占）。
