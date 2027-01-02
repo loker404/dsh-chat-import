@@ -454,3 +454,27 @@ test('活动分支：压缩分段按 active-leaf 保留，摘要仍进原生检�
   assert.ok(!derived.some((d) => d.includes('压缩前的回答')))
   assert.ok(derived.some((d) => d.includes('压缩后的回答')))
 })
+
+test('活动分支：同 message.id 的并行工具扇出补回链外结果后仍保持在同一步（含 isMeta 载体）', () => {
+  const bAsstId = (uuid, parentUuid, msgId, content) => ({
+    type: 'assistant', uuid, parentUuid, sessionId: SID, timestamp: TS, cwd: CWD,
+    message: { id: msgId, role: 'assistant', content },
+  })
+  const raw = qoder([
+    bUser('u1', null, '同时跑两个命令'),
+    bAsstId('a1', 'u1', 'msg-par', [{ type: 'tool_use', id: 'toolu_1', name: 'Bash', input: { command: 'echo one' } }]),
+    bAsstId('a2', 'a1', 'msg-par', [{ type: 'tool_use', id: 'toolu_2', name: 'Bash', input: { command: 'echo two' } }]),
+    bUser('r1', 'a1', [{ type: 'tool_result', tool_use_id: 'toolu_1', content: [{ type: 'text', text: 'ONE' }] }], { isMeta: true }),
+    bUser('r2', 'a2', [{ type: 'tool_result', tool_use_id: 'toolu_2', content: [{ type: 'text', text: 'TWO' }] }]),
+    bAsstId('a3', 'r2', 'msg-done', [{ type: 'text', text: '两个都跑完了' }]),
+    activeLeaf('a3'),
+  ])
+  const out = convertQoderJsonl(raw, { fileStem: SID })
+  const steps = out.turns[0].steps
+  assert.equal(steps.length, 2, '同 message.id 的两个并行调用应合并在同一步，不被补回的 r1 拆开')
+  assert.equal(steps[0].toolCalls.length, 2)
+  assert.equal(steps[0].toolResults.length, 2)
+  assert.deepEqual(steps[0].toolResults.map((r) => r.content[0].text), ['ONE', 'TWO'])
+  assert.deepEqual(steps[1].content, [{ type: 'text', text: '两个都跑完了' }])
+  assertToolPairing(out.events)
+})
