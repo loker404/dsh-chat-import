@@ -334,8 +334,8 @@ dsh web 的左侧栏底部只有一个「导入会话」入口：**导入会话*
 设置页的「会话导入」分区提供两个开关，经面板的 fenced 路由读写（与 settingsScope 白名单无关）：
 
 - **导入系统提示词（默认开）** —— 把源会话的 system / developer 提示词作为「上下文注入」保留；关闭后只保留环境变更声明。
-- **将本插件工具显式注入对话上下文（默认开）** —— 关闭后不再向对话内的 Agent 注入本插件的 12 个工具（约省 2.8k 上下文）。导入、导出、发现、撤回这些操作仍可通过 GUI 的「导入会话」面板与斜杠命令完成。
+- **工具注入对话上下文（默认：关闭）** —— 三档可选：**关闭**（默认，零常驻上下文占用；侧边栏「导入会话」面板与 `/import` 命令照常可用）、**精简**（仅注入 `import_chat` 入口）与**全量**（注入全部 12 个工具）。
 
-**工具常驻成本**：`import_chat` 的 schema 只带一次调用需要的东西——format 枚举、必填的 `path`，以及「默认值会改变结果」的那几个参数各一行说明。这部分约 0.7k tokens，此前约 1.6k；技能目录自己多出一行，约 46 tokens，所以精简档每轮净省约 0.9k。29 个来源的 path 形状表、完整参数详解与重导规则都在 [IMPORT-GUIDE.zh-CN.md](IMPORT-GUIDE.zh-CN.md)，并注册为宿主运行时 skill **`dsh-chat-import-usage`**：Agent 在真要导入之前加载一次，而不是每轮请求都为它付费。其余 11 个工具在「全量」档是同一笔账。schema 与指南的一致性有两道测试守着：`test/import-guide.test.mjs` 要求指南的来源表与代码逐字一致；`test/tools-injection.test.mjs` 设了常驻 payload 上限，挡住说明重新长回 schema。
+**工具常驻成本**：默认关闭档下不向对话上下文注入任何工具声明。切到「精简」档时，`import_chat` 的参数 schema 只带一次调用必需的 format 枚举、必填 `path` 与关键参数一行说明，`output.schema` 也收紧为两态开放对象（约 2.1 KB JSON；在 PTC 模式 `tools:sdk` 下投影约 1.5 KB TS，此前四态重复展开约 13 KB JSON / 8.1 KB TS）。各来源的 path 形状表、完整参数详解与重导规则都在 [IMPORT-GUIDE.zh-CN.md](IMPORT-GUIDE.zh-CN.md)，并注册为宿主运行时 skill **`dsh-chat-import-usage`**，按需加载。schema 与指南由 `test/import-guide.test.mjs` 和 `test/tools-injection.test.mjs`（含输入与输出 schema 体积上限）守着。
 
 `format: "joyclaw"` 读取 `%APPDATA%/JoyClaw/state/agents`（macOS 为 `~/Library/Application Support/JoyClaw/state/agents`）下的 JoyClaw pi-family v3 会话 JSONL（含 `sessions.json` 标题索引）；JoyClaw 与 OpenClaw 是不同产品，按路径区分（JoyClaw 路径独占）。
